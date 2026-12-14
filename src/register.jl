@@ -40,8 +40,8 @@ const NUMBER_LAYOUTS = Dict{Type, UInt32}(
 )
 
 """
-    ChDB.register(session::Session, name, table; overwrite = false)
-    ChDB.register(name, table; overwrite = false)
+    LibChDB.register(session::Session, name, table; overwrite = false)
+    LibChDB.register(name, table; overwrite = false)
 
 Makes a Tables.jl table, such as a `DataFrame`, a table of the session, which SQL
 reads by name: `SELECT ... FROM name`. The columns are copied once, here, into memory
@@ -64,9 +64,9 @@ Columns get ClickHouse types:
 A column that allows `missing` becomes `Nullable`. This needs chDB 26.11.2-rc.5 or later.
 
 ```julia
-ChDB.register("cars", DataFrame(cyl = [4, 6, 4], mpg = [30.0, 20.0, 28.0]))
-DataFrame(DBInterface.execute(ChDB.default_session(), "SELECT cyl, avg(mpg) FROM cars GROUP BY cyl"))
-ChDB.unregister("cars")
+LibChDB.register("cars", DataFrame(cyl = [4, 6, 4], mpg = [30.0, 20.0, 28.0]))
+DataFrame(DBInterface.execute(LibChDB.default_session(), "SELECT cyl, avg(mpg) FROM cars GROUP BY cyl"))
+LibChDB.unregister("cars")
 ```
 """
 function register(s::Session, name::AbstractString, table; overwrite::Bool = false)
@@ -96,10 +96,10 @@ end
 register(name::AbstractString, table; overwrite::Bool = false) = register(default_session(), name, table; overwrite)
 
 """
-    ChDB.unregister(session::Session, name)
-    ChDB.unregister(name)
+    LibChDB.unregister(session::Session, name)
+    LibChDB.unregister(name)
 
-Drops a table registered with [`ChDB.register`](@ref). Unregistering a name that is
+Drops a table registered with [`LibChDB.register`](@ref). Unregistering a name that is
 not registered does nothing.
 """
 function unregister(s::Session, name::AbstractString)
@@ -210,7 +210,7 @@ function describe_column(keep, dictionaries, name::String, column::AbstractVecto
         return source(keep; name, layout = LAYOUT_INT64, values, nulls, type = nullable_type("DateTime64(3, 'UTC')"),
             time_unit = TIME_MILLISECONDS, epoch_offset = UNIX_EPOCH_MILLISECONDS), nothing
     end
-    throw(ArgumentError("column `$name` holds $(eltype(column)), which ChDB.register does not support"))
+    throw(ArgumentError("column `$name` holds $(eltype(column)), which LibChDB.register does not support"))
 end
 
 # The bytes of every string back to back, with n + 1 offsets; missing is empty.

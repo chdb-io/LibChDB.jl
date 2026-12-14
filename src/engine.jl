@@ -1,5 +1,5 @@
 # Loading libchdb. The library is opened at the first query rather than at
-# `using ChDB`, so loading the package does not download the engine.
+# `using LibChDB`, so loading the package does not download the engine.
 
 # The entry points of chDB's C ABI (chdb.h in chdb-core) this package calls.
 struct Engine
@@ -39,9 +39,9 @@ const ENGINE = Ref{Union{Engine, Nothing}}(nothing)
 const ENGINE_LOCK = ReentrantLock()
 
 """
-    ChDB.libchdb_path()
+    LibChDB.libchdb_path()
 
-The engine library ChDB loads: the one the environment variable `CHDB_LIB_PATH`
+The engine library LibChDB loads: the one the environment variable `CHDB_LIB_PATH`
 names (the file, or a directory with `libchdb.so` in it), else the `libchdb`
 artifact for this platform, which is downloaded the first time it is needed.
 """
@@ -120,7 +120,7 @@ function require_host_columns(e::Engine)
 end
 
 """
-    ChDB.version()
+    LibChDB.version()
 
 The version of the chDB engine, loading it first if needed.
 """

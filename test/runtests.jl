@@ -1,5 +1,5 @@
 using CategoricalArrays
-using ChDB
+using LibChDB
 using DataFrames
 using Dates
 using DBInterface
@@ -9,16 +9,16 @@ using Tables
 using Test
 using UUIDs
 
-@testset "ChDB" begin
+@testset "LibChDB" begin
     @testset "engine" begin
-        @test ChDB.version() isa String
-        @test occursin(r"^\d+\.\d+", ChDB.version())
+        @test LibChDB.version() isa String
+        @test occursin(r"^\d+\.\d+", LibChDB.version())
         if !haskey(ENV, "CHDB_LIB_PATH")
             # The engine comes from the libchdb artifact.
-            @test occursin("artifacts", ChDB.libchdb_path())
+            @test occursin("artifacts", LibChDB.libchdb_path())
         end
         withenv("CHDB_LIB_PATH" => tempname()) do
-            @test_throws ArgumentError ChDB.libchdb_path()
+            @test_throws ArgumentError LibChDB.libchdb_path()
         end
     end
 
@@ -52,7 +52,7 @@ using UUIDs
     end
 
     @testset "tables" begin
-        session = ChDB.default_session()
+        session = LibChDB.default_session()
         r = DBInterface.execute(session, """
             SELECT toInt32(-3) AS i, toInt64(-5) AS i64, toUInt64(18446744073709551615) AS u64, 2.5 AS f, true AS b,
                    'café' AS s, toLowCardinality('lc') AS lc, toDecimal64(12.345, 3) AS dec, CAST(NULL AS Nullable(Int32)) AS n,
@@ -114,7 +114,7 @@ using UUIDs
         @test_throws ArgumentError DBInterface.execute(session, "SELECT 1", [1])
 
         # DBInterface.connect opens a Session on another path, so free this one first.
-        ChDB.close_default_session()
+        LibChDB.close_default_session()
         s = DBInterface.connect(Session)
         @test isopen(s) && s.temporary
         DBInterface.close!(s)
@@ -122,7 +122,7 @@ using UUIDs
     end
 
     @testset "more result types" begin
-        session = ChDB.default_session()
+        session = LibChDB.default_session()
         df = DataFrame(DBInterface.execute(session, """
             SELECT toUInt64(18446744073709551615) AS u64, toDecimal128(-1.5, 3) AS d128, NULL AS nothing,
                    [NULL, 'x'] AS an, CAST((1, 'v'), 'Tuple(k UInt8, w String)') AS nt, '{"a":1}'::JSON AS j"""))
@@ -139,13 +139,13 @@ using UUIDs
     end
 
     @testset "register" begin
-        session = ChDB.default_session()
+        session = LibChDB.default_session()
         rows(sql) = DataFrame(DBInterface.execute(session, sql))
         df = DataFrame(i = [1, missing, 3], f = [1.5, 2.5, -0.0], b = [true, missing, false], u8 = UInt8[1, 2, 255],
             s = ["a", missing, "café 中文"], d = [Date(2024, 3, 1), missing, Date(1900, 1, 1)],
             t = [DateTime(2024, 1, 2, 3, 4, 5, 678), missing, DateTime(1970)],
             p = PooledArray(["x", "y", "x"]), c = categorical(["u", missing, "v"]), n = [missing, missing, missing])
-        ChDB.register("reg_types", df)
+        LibChDB.register("reg_types", df)
         described = split(query(session, "DESCRIBE reg_types"; format = "TSVRaw"), '\n'; keepempty = false)
         types = [join(split(line, '\t')[1:2], '\t') for line in described]
         @test types == ["i\tNullable(Int64)", "f\tFloat64", "b\tNullable(Bool)", "u8\tUInt8", "s\tNullable(String)",
@@ -166,52 +166,52 @@ using UUIDs
         # The table is copied when it is registered.
         df.u8[1] = 100
         @test query(session, "SELECT sum(u8) FROM reg_types") == "258\n"
-        ChDB.unregister("reg_types")
+        LibChDB.unregister("reg_types")
         @test_throws ChDBError query(session, "SELECT * FROM reg_types")
-        ChDB.unregister("reg_types")  # not registered: nothing to do
+        LibChDB.unregister("reg_types")  # not registered: nothing to do
 
         # Many rows read on several threads, row tables and an empty table.
-        ChDB.register("reg_big", DataFrame(x = 1:2_500_000, s = string.(1:2_500_000)))
+        LibChDB.register("reg_big", DataFrame(x = 1:2_500_000, s = string.(1:2_500_000)))
         @test query(session, "SELECT count(), sum(x), max(length(s)) FROM reg_big") == "2500000,3125001250000,7\n"
         @test rows("SELECT x FROM reg_big ORDER BY x").x == 1:2_500_000
-        ChDB.register(session, "reg_rows", [(a = 1, b = "x"), (a = 2, b = "y")])
+        LibChDB.register(session, "reg_rows", [(a = 1, b = "x"), (a = 2, b = "y")])
         @test query(session, "SELECT sum(a), max(b) FROM reg_rows") == "3,\"y\"\n"
-        ChDB.register("reg_empty", DataFrame(x = Int[], s = String[]))
+        LibChDB.register("reg_empty", DataFrame(x = Int[], s = String[]))
         @test query(session, "SELECT count() FROM reg_empty") == "0\n"
-        foreach(ChDB.unregister, ["reg_big", "reg_rows", "reg_empty"])
+        foreach(LibChDB.unregister, ["reg_big", "reg_rows", "reg_empty"])
 
         # Names, overwrite, SQL's DROP and invalid tables.
-        ChDB.register("reg_name", DataFrame(x = [1]))
-        @test_throws ChDBError ChDB.register("reg_name", DataFrame(x = [2]))
-        ChDB.register("reg_name", DataFrame(x = [3]); overwrite = true)
+        LibChDB.register("reg_name", DataFrame(x = [1]))
+        @test_throws ChDBError LibChDB.register("reg_name", DataFrame(x = [2]))
+        LibChDB.register("reg_name", DataFrame(x = [3]); overwrite = true)
         @test query(session, "SELECT x FROM reg_name") == "3\n"
         query(session, "DROP TABLE reg_name")
-        ChDB.unregister("reg_name")
-        @test_throws ArgumentError ChDB.register("reg_bad", DataFrame(z = [1 + 2im]))
-        @test_throws ArgumentError ChDB.register("reg_bad", DataFrame())
-        @test_throws ArgumentError ChDB.register("reg_bad", 42)
+        LibChDB.unregister("reg_name")
+        @test_throws ArgumentError LibChDB.register("reg_bad", DataFrame(z = [1 + 2im]))
+        @test_throws ArgumentError LibChDB.register("reg_bad", DataFrame())
+        @test_throws ArgumentError LibChDB.register("reg_bad", 42)
     end
 
     @testset "register and sessions" begin
-        ChDB.close_default_session()
+        LibChDB.close_default_session()
         dir = mktempdir()
         a = Session(dir)
         b = Session(dir)
-        ChDB.register(a, "reg_mine", DataFrame(x = [1, 2]))
+        LibChDB.register(a, "reg_mine", DataFrame(x = [1, 2]))
         @test query(a, "SELECT sum(x) FROM reg_mine") == "3\n"
         # A table belongs to its session.
         @test_throws ChDBError query(b, "SELECT sum(x) FROM reg_mine")
-        ChDB.register(b, "reg_mine", DataFrame(x = [10]))
+        LibChDB.register(b, "reg_mine", DataFrame(x = [10]))
         close(a)
         @test query(b, "SELECT sum(x) FROM reg_mine") == "10\n"
-        @test_throws ChDBError ChDB.register(a, "reg_other", DataFrame(x = [1]))
+        @test_throws ChDBError LibChDB.register(a, "reg_other", DataFrame(x = [1]))
         finalize(b)  # what the garbage collector does
         @test !isopen(b)
     end
 
     @testset "sessions" begin
         # chDB serves one data path per process: free the default in-memory one.
-        ChDB.close_default_session()
+        LibChDB.close_default_session()
 
         s = Session()
         @test isopen(s)
@@ -262,16 +262,16 @@ using UUIDs
         query("CREATE TABLE IF NOT EXISTS default_t (x UInt8) ENGINE = Memory")
         query("INSERT INTO default_t VALUES (1)")
         @test query("SELECT count() FROM default_t") == "1\n"
-        ChDB.close_default_session()
+        LibChDB.close_default_session()
         @test_throws ChDBError query("SELECT count() FROM default_t")
     end
 
     @testset "exit" begin
         # Julia runs atexit hooks last in, first out, so a hook registered before
-        # the engine loaded runs after ChDB's, which has closed every connection.
+        # the engine loaded runs after LibChDB's, which has closed every connection.
         # Its query must get an error, not a freed connection.
         code = """
-            using ChDB
+            using LibChDB
             const S = Ref{Any}(nothing)
             atexit() do
                 try
@@ -281,7 +281,7 @@ using UUIDs
                     println(e isa ChDBError ? e.msg : "unexpected: " * sprint(showerror, e))
                 end
             end
-            S[] = ChDB.default_session()
+            S[] = LibChDB.default_session()
             query(S[], "SELECT 1")
             """
         out = read(`$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) -e $code`, String)

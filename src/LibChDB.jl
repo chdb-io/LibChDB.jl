@@ -8,16 +8,16 @@ Runs ClickHouse SQL inside the Julia process through
 example `DataFrame(DBInterface.execute(session, sql))`). [`LibChDB.register`](@ref)
 makes a table, such as a `DataFrame`, a table of the session that SQL reads by name.
 
-The engine library is the `libchdb` artifact, downloaded the first time a query
-runs; set `CHDB_LIB_PATH` to use another build.
+The engine library is the `libchdb` artifact, which Pkg downloads when it installs
+the package; set `CHDB_LIB_PATH` to use another build.
 """
 module LibChDB
 
+using Artifacts
 using Base.BinaryPlatforms: HostPlatform, Platform, arch, libc, os
 using DataAPI
 using DBInterface
 using Dates
-using LazyArtifacts
 using Libdl
 using Sockets
 using Tables

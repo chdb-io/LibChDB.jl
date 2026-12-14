@@ -15,8 +15,8 @@ LibChDB.jl works on Linux with glibc (x86_64, aarch64) and macOS (x86_64, arm64)
 or later. On other platforms, such as Windows, the package loads, but queries throw a `ChDBError`
 unless `CHDB_LIB_PATH` is set.
 
-The chDB engine is the `libchdb` artifact, a library of about 560 MB (a 185 MB download). It is
-downloaded the first time a query runs. To use an engine you built yourself, set `CHDB_LIB_PATH`
+The chDB engine is the `libchdb` artifact, a library of about 560 MB (a 185 MB download). Pkg
+downloads it when it installs the package. To use an engine you built yourself, set `CHDB_LIB_PATH`
 to `libchdb.so`, or to the directory that contains it, before the first query. Alternatively,
 override the artifact in `~/.julia/artifacts/Overrides.toml`.
 

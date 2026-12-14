@@ -2,7 +2,6 @@
 [[libchdb]]
 arch = "x86_64"
 git-tree-sha1 = "0469269a134b8e197cfa0fbd2dddcee3caf124d7"
-lazy = true
 libc = "glibc"
 os = "linux"
 
@@ -13,7 +12,6 @@ os = "linux"
 [[libchdb]]
 arch = "aarch64"
 git-tree-sha1 = "56fe8b412f1368bf3728dce243ab00862b91bb91"
-lazy = true
 libc = "glibc"
 os = "linux"
 
@@ -24,7 +22,6 @@ os = "linux"
 [[libchdb]]
 arch = "x86_64"
 git-tree-sha1 = "360e417ca4849d2bb71dd7c6794192938de5566a"
-lazy = true
 os = "macos"
 
     [[libchdb.download]]
@@ -34,7 +31,6 @@ os = "macos"
 [[libchdb]]
 arch = "aarch64"
 git-tree-sha1 = "cbd6c38dc3fc45e53de1e92f9cbb5e0f45caf9d7"
-lazy = true
 os = "macos"
 
     [[libchdb.download]]

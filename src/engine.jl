@@ -1,5 +1,6 @@
 # Loading libchdb. The library is opened at the first query rather than at
-# `using LibChDB`, so loading the package does not download the engine.
+# `using LibChDB`, so loading the package is fast, and works where there is no
+# engine build.
 
 # The entry points of chDB's C ABI (chdb.h in chdb-core) this package calls.
 struct Engine
@@ -43,7 +44,7 @@ const ENGINE_LOCK = ReentrantLock()
 
 The engine library LibChDB loads: the one the environment variable `CHDB_LIB_PATH`
 names (the file, or a directory with `libchdb.so` in it), else the `libchdb`
-artifact for this platform, which is downloaded the first time it is needed.
+artifact for this platform, which Pkg downloads when it installs the package.
 """
 function libchdb_path()
     path = get(ENV, "CHDB_LIB_PATH", "")

@@ -11,7 +11,9 @@ using Pkg
 Pkg.add(url = "https://github.com/chdb-io/LibChDB.jl")
 ```
 
-LibChDB.jl works on Linux (x86_64, aarch64) and macOS (x86_64, arm64), with Julia 1.10 or later.
+LibChDB.jl works on Linux with glibc (x86_64, aarch64) and macOS (x86_64, arm64), with Julia 1.10
+or later. On other platforms, such as Windows, the package loads, but queries throw a `ChDBError`
+unless `CHDB_LIB_PATH` is set.
 
 The chDB engine is the `libchdb` artifact, a library of about 560 MB (a 185 MB download). It is
 downloaded the first time a query runs. To use an engine you built yourself, set `CHDB_LIB_PATH`

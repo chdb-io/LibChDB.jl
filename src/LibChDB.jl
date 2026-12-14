@@ -13,6 +13,7 @@ runs; set `CHDB_LIB_PATH` to use another build.
 """
 module LibChDB
 
+using Base.BinaryPlatforms: HostPlatform, Platform, arch, libc, os
 using DataAPI
 using DBInterface
 using Dates

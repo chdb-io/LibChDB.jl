@@ -48,11 +48,25 @@ artifact for this platform, which is downloaded the first time it is needed.
 function libchdb_path()
     path = get(ENV, "CHDB_LIB_PATH", "")
     if isempty(path)
-        return joinpath(artifact"libchdb", "libchdb.so")
+        return artifact_library(HostPlatform())
     end
     file = isdir(path) ? joinpath(path, "libchdb.so") : path
     isfile(file) || throw(ArgumentError("CHDB_LIB_PATH is set to $path, which is not a libchdb.so or a directory with one"))
     return abspath(file)
+end
+
+const ARTIFACTS_TOML = joinpath(dirname(@__DIR__), "Artifacts.toml")
+
+# `artifact"libchdb"` would look the artifact up when the package is compiled,
+# and fail there on a platform without an engine build. With the platform as a
+# variable, the lookup happens here, so the package loads everywhere and the
+# first query says why it cannot run.
+function artifact_library(platform)
+    if artifact_meta("libchdb", ARTIFACTS_TOML; platform) === nothing
+        name = sprint(show, MIME"text/plain"(), Platform(arch(platform), os(platform); libc = libc(platform)))
+        throw(ChDBError("chDB has no engine build for $name, only for Linux (glibc) and macOS on x86_64 and aarch64. To use an engine built for this platform, set CHDB_LIB_PATH"))
+    end
+    return joinpath(@artifact_str("libchdb", platform), "libchdb.so")
 end
 
 function engine()

@@ -30,7 +30,7 @@ mutable struct Session
     path::Union{String, Nothing}  # nothing: in memory
     temporary::Bool
     lock::ReentrantLock
-    # Tables registered with ChDB.register: the memory chDB reads, kept until they are dropped.
+    # Tables registered with LibChDB.register: the memory chDB reads, kept until they are dropped.
     tables::Dict{String, Any}
 
     function Session(conn::Ptr{Cvoid}, path::Union{String, Nothing}, temporary::Bool)
@@ -67,7 +67,7 @@ end
 
 function Base.show(io::IO, s::Session)
     where = s.path === nothing ? "in memory" : s.path
-    print(io, "ChDB.Session(", where, s.temporary ? ", temporary" : "", isopen(s) ? "" : ", closed", ")")
+    print(io, "LibChDB.Session(", where, s.temporary ? ", temporary" : "", isopen(s) ? "" : ", closed", ")")
 end
 
 Base.isopen(s::Session) = is_open_connection(s.conn)
@@ -108,10 +108,10 @@ end
 const DEFAULT_SESSION = Ref{Union{Session, Nothing}}(nothing)
 
 """
-    ChDB.default_session()
+    LibChDB.default_session()
 
 The in-memory session `query(sql)` uses when it is given none. It stays open
-until `ChDB.close_default_session()`.
+until `LibChDB.close_default_session()`.
 """
 function default_session()
     lock(ENGINE_LOCK) do
@@ -125,7 +125,7 @@ function default_session()
 end
 
 """
-    ChDB.close_default_session()
+    LibChDB.close_default_session()
 
 Closes the default in-memory session, for example to open a session on a data
 path.

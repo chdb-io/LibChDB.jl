@@ -3,7 +3,7 @@
 # the column's type.
 
 """
-    ChDB.Result
+    LibChDB.Result
 
 The result of `DBInterface.execute(session, sql)`: a Tables.jl table with one
 column per result column, so `DataFrame(result)` makes a data frame.
@@ -27,7 +27,7 @@ Tables.schema(r::Result) = Tables.Schema(r.names, map(eltype, r.columns))
 
 function Base.show(io::IO, r::Result)
     rows = isempty(r.columns) ? 0 : length(first(r.columns))
-    print(io, "ChDB.Result: $rows rows × $(length(r.names)) columns")
+    print(io, "LibChDB.Result: $rows rows × $(length(r.names)) columns")
     for (name, type) in zip(r.names, r.types)
         print(io, "\n  ", name, " :: ", type)
     end
@@ -37,7 +37,7 @@ DBInterface.connect(::Type{Session}, args...) = Session(args...)
 DBInterface.close!(s::Session) = close(s)
 
 """
-    DBInterface.execute(session::Session, sql) -> ChDB.Result
+    DBInterface.execute(session::Session, sql) -> LibChDB.Result
 
 Runs one ClickHouse SQL statement and returns its result as a Tables.jl table,
 for example for `DataFrame(DBInterface.execute(session, sql))`. Columns get Julia
@@ -62,7 +62,7 @@ types:
 `Nullable` columns allow `missing`. A failed query throws a `ChDBError`.
 """
 function DBInterface.execute(s::Session, sql::AbstractString, params = ())
-    isempty(params) || throw(ArgumentError("ChDB does not support query parameters yet"))
+    isempty(params) || throw(ArgumentError("LibChDB does not support query parameters yet"))
     names, columns, types = run_columns_query(s, sql) do e, result
         count = ccall(e.result_column_count, Cint, (Ptr{Cvoid},), result)
         chunks = ccall(e.result_chunk_count, UInt64, (Ptr{Cvoid},), result)

@@ -1,4 +1,4 @@
-# ChDB.jl
+# LibChDB.jl
 
 Julia bindings for [chDB](https://github.com/chdb-io/chdb), an in-process SQL OLAP engine powered by ClickHouse.
 ClickHouse SQL runs inside the Julia process, so there is no server to start. Queries can read files,
@@ -8,10 +8,10 @@ object storage and other databases in place.
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/chdb-io/ChDB.jl")
+Pkg.add(url = "https://github.com/chdb-io/LibChDB.jl")
 ```
 
-ChDB.jl works on Linux (x86_64, aarch64) and macOS (x86_64, arm64), with Julia 1.10 or later.
+LibChDB.jl works on Linux (x86_64, aarch64) and macOS (x86_64, arm64), with Julia 1.10 or later.
 
 The chDB engine is the `libchdb` artifact, a library of about 560 MB (a 185 MB download). It is
 downloaded the first time a query runs. To use an engine you built yourself, set `CHDB_LIB_PATH`
@@ -21,7 +21,7 @@ override the artifact in `~/.julia/artifacts/Overrides.toml`.
 ## Use
 
 ```julia
-using ChDB
+using LibChDB
 
 query("SELECT version()"; format = "TSV")
 # "26.11.1.1\n"
@@ -53,7 +53,7 @@ close(session)
 
 chDB keeps one data path per process. Several sessions may share it, but a session on another
 path opens only after every session on the current one is closed, including the default session
-(`ChDB.close_default_session()` closes it). Closing the last session stops the engine. It starts
+(`LibChDB.close_default_session()` closes it). Closing the last session stops the engine. It starts
 again with the next session, but opening and closing sessions repeatedly is slow, and on macOS it
 can crash the process, so keep one open while you work.
 
@@ -63,9 +63,9 @@ can crash the process, so keep one open while you work.
 table, so any Tables.jl sink takes it:
 
 ```julia
-using ChDB, DBInterface, DataFrames
+using LibChDB, DBInterface, DataFrames
 
-session = ChDB.default_session()
+session = LibChDB.default_session()
 df = DataFrame(DBInterface.execute(session, "SELECT number, toString(number) AS s, now() AS t FROM numbers(3)"))
 ```
 
@@ -86,15 +86,15 @@ therefore returns uncompressed Arrow too; `SET` the setting on a session to chan
 
 ## Query tables and data frames
 
-`ChDB.register` makes a Tables.jl table, such as a `DataFrame`, a table of the session, which SQL reads by name,
-and `ChDB.unregister` drops it:
+`LibChDB.register` makes a Tables.jl table, such as a `DataFrame`, a table of the session, which SQL reads by name,
+and `LibChDB.unregister` drops it:
 
 ```julia
-using ChDB, DBInterface, DataFrames
+using LibChDB, DBInterface, DataFrames
 
-ChDB.register("cars", DataFrame(cyl = [4, 6, 4], mpg = [30.0, 20.0, 28.0]))
-DataFrame(DBInterface.execute(ChDB.default_session(), "SELECT cyl, avg(mpg) AS mpg FROM cars GROUP BY cyl"))
-ChDB.unregister("cars")
+LibChDB.register("cars", DataFrame(cyl = [4, 6, 4], mpg = [30.0, 20.0, 28.0]))
+DataFrame(DBInterface.execute(LibChDB.default_session(), "SELECT cyl, avg(mpg) AS mpg FROM cars GROUP BY cyl"))
+LibChDB.unregister("cars")
 ```
 
 The columns are copied once, when the table is registered, into memory the engine reads in place, on several

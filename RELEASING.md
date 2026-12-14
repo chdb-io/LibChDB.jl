@@ -1,6 +1,6 @@
-# Releasing ChDB.jl
+# Releasing LibChDB.jl
 
-ChDB.jl is released through Julia's [General registry](https://github.com/JuliaRegistries/General).
+LibChDB.jl is released through Julia's [General registry](https://github.com/JuliaRegistries/General).
 It is not registered yet.
 
 ## A release
@@ -12,7 +12,7 @@ It is not registered yet.
    julia scripts/update_artifacts.jl X.Y.Z
    ```
 
-   Use a stable release only. Once a ChDB version is registered, the Julia package servers mirror its
+   Use a stable release only. Once a LibChDB version is registered, the Julia package servers mirror its
    artifacts, so the tarballs it points at must never change or disappear. Release candidate and nightly
    assets do not meet that bar.
 2. Bump `version` in `Project.toml`. A registered version may only step by 0.0.1, 0.1.0 or 1.0.0 from
@@ -29,16 +29,13 @@ It is not registered yet.
 4. Once the registry merges the pull request Registrator opens, TagBot (`.github/workflows/TagBot.yml`)
    tags the commit and creates the GitHub release.
 
-## The first registration
+## The name
 
-General's AutoMerge checks reject the name `ChDB`: it is shorter than 5 characters, and close to
-existing names (CUDA, CSDP, LMDB, ...). The registration pull request then stays open. Either:
-
-- comment on it to ask a registry maintainer for a manual merge, which new packages get after a 3-day
-  waiting period in any case, or
-- rename the package before registering. `LibChDB` passes every check, and General's naming guidelines
-  suggest that form for packages that wrap a library. The repository must then become `LibChDB.jl`,
-  because AutoMerge requires the URL to end in `/<name>.jl.git`.
+General's [naming guidelines](https://github.com/JuliaRegistries/General/blob/master/NAMING_GUIDELINES.md)
+ask a package that wraps an external library to say so in its name (rule 6, since February 2026), and
+names of at least 5 characters (rule 4). `LibChDB` does both and passes AutoMerge's checks, where
+`ChDB` would not. AutoMerge also requires the repository URL to end in `/LibChDB.jl.git`. A new
+package waits 3 days before AutoMerge merges its first registration.
 
 ## Compat bumps
 

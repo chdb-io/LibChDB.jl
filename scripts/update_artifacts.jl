@@ -37,7 +37,6 @@ function main(version)
             "arch" => p.arch,
             "os" => p.os,
             "git-tree-sha1" => tree,
-            "lazy" => true,
             "download" => [Dict("url" => url, "sha256" => sha, "size" => filesize(file))],
         )
         p.libc === nothing || (entry["libc"] = p.libc)

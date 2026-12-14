@@ -1,3 +1,4 @@
+using Base.BinaryPlatforms: Platform
 using CategoricalArrays
 using LibChDB
 using DataFrames
@@ -20,6 +21,9 @@ using UUIDs
         withenv("CHDB_LIB_PATH" => tempname()) do
             @test_throws ArgumentError LibChDB.libchdb_path()
         end
+        # A platform without an engine build fails at the first query, not at `using LibChDB`.
+        @test_throws "no engine build for Windows x86_64," LibChDB.artifact_library(Platform("x86_64", "windows"))
+        @test_throws "no engine build for Linux x86_64 {libc=musl}" LibChDB.artifact_library(Platform("x86_64", "linux"; libc = "musl"))
     end
 
     @testset "query" begin

@@ -17,11 +17,11 @@ Tables created in a session on `path` are stored there, and are there again the
 next time a session opens the same path. `Session()` uses a new temporary
 directory, which `close` deletes.
 
-chDB keeps one data path per process. Several sessions may share it, but a
-session on another path can only open once every session on the current one,
-including the default session `query(sql)` uses, is closed. Closing the last
-session stops the engine; it starts again with the next session, but keep one
-open while you work rather than opening and closing them repeatedly.
+Sessions on different paths can be open at the same time, each with its own
+tables, and sessions on the same path share them. A path can be used by one
+process at a time. Closing the last session stops the engine; it starts again
+with the next session, but keep one open while you work rather than opening and
+closing them repeatedly.
 
 Close a session with `close(session)`, or let it be garbage collected.
 """
@@ -59,7 +59,8 @@ function connect(dir::Union{String, Nothing}, temporary::Bool)
     dir === nothing || push!(argv, "--path=$dir")
     conn = ccall(e.connect, Ptr{Cvoid}, (Cint, Ptr{Cstring}), length(argv), argv)
     if conn == C_NULL || unsafe_load(Ptr{Ptr{Cvoid}}(conn)) == C_NULL
-        throw(ChDBError("cannot open a chDB connection. chDB uses one data path per process: close every session on another path, including the default one, first"))
+        throw(ChDBError(dir === nothing ? "cannot open a chDB connection" :
+            "cannot open a chDB connection on $dir: another process may be using it"))
     end
     lock(() -> OPEN_CONNECTIONS[conn] = temporary ? dir : nothing, OPEN_LOCK)
     return Session(conn, dir, temporary)
@@ -127,8 +128,8 @@ end
 """
     LibChDB.close_default_session()
 
-Closes the default in-memory session, for example to open a session on a data
-path.
+Closes the default in-memory session and drops its tables. The next `query(sql)`
+opens a new one.
 """
 function close_default_session()
     s = lock(() -> DEFAULT_SESSION[], ENGINE_LOCK)

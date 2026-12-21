@@ -40,6 +40,19 @@ using UUIDs
         @test query("SELECT 'a\\0b'"; format = "TSVRaw") == "a\0b\n"
     end
 
+    @testset "tasks" begin
+        # Tasks run on stacks of their own, which chDB's stack check used to reject.
+        @test fetch(@async query("SELECT 1")) == "1\n"
+        @test fetch(Threads.@spawn begin
+            s = Session()
+            try
+                query(s, "SELECT 2")
+            finally
+                close(s)
+            end
+        end) == "2\n"
+    end
+
     @testset "errors" begin
         e = try
             query("SELEC 1")
@@ -117,8 +130,6 @@ using UUIDs
         @test_throws ChDBError DBInterface.execute(session, "SELEC 1")
         @test_throws ArgumentError DBInterface.execute(session, "SELECT 1", [1])
 
-        # DBInterface.connect opens a Session on another path, so free this one first.
-        LibChDB.close_default_session()
         s = DBInterface.connect(Session)
         @test isopen(s) && s.temporary
         DBInterface.close!(s)
@@ -197,7 +208,6 @@ using UUIDs
     end
 
     @testset "register and sessions" begin
-        LibChDB.close_default_session()
         dir = mktempdir()
         a = Session(dir)
         b = Session(dir)
@@ -214,9 +224,6 @@ using UUIDs
     end
 
     @testset "sessions" begin
-        # chDB serves one data path per process: free the default in-memory one.
-        LibChDB.close_default_session()
-
         s = Session()
         @test isopen(s)
         @test s.temporary && isdir(s.path)
@@ -226,8 +233,12 @@ using UUIDs
         @test query(s, "SELECT count(), max(s) FROM t") == "2,\"b\"\n"
         query(s, "SET max_threads = 3")
         @test query(s, "SELECT getSetting('max_threads')") == "3\n"
-        # A second path cannot open while this one is in use.
-        @test_throws ChDBError Session()
+        # Sessions on other paths, and the default one, are open alongside it,
+        # each with its own tables.
+        other = Session()
+        @test_throws ChDBError query(other, "SELECT count() FROM t")
+        close(other)
+        @test_throws ChDBError query("SELECT count() FROM t")
         close(s)
         @test !isopen(s)
         @test !isdir(s.path)

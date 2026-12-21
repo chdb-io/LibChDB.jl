@@ -23,7 +23,9 @@ jobs:
       fail-fast: false
       matrix:
         version: ['1.10', '1']
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15, macos-15-intel]
+        # Explicit images, not ubuntu-latest: the org's self-hosted runners, x86_64
+        # and arm64, also take ubuntu-latest jobs.
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2

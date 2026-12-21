@@ -25,7 +25,9 @@ permissions:
 jobs:
   TagBot:
     if: github.event_name == 'workflow_dispatch' || github.actor == 'JuliaTagBot'
-    runs-on: ubuntu-latest
+    # TagBot is a Docker action: run it on a GitHub-hosted runner, not one of the
+    # org's self-hosted runners that also take ubuntu-latest jobs.
+    runs-on: ubuntu-24.04
     steps:
       - uses: JuliaRegistries/TagBot@v1
         with:

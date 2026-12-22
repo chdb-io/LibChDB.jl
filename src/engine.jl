@@ -43,19 +43,22 @@ const ENGINE_LOCK = ReentrantLock()
     LibChDB.libchdb_path()
 
 The engine library LibChDB loads: the one the environment variable `CHDB_LIB_PATH`
-names (the file, or a directory with `libchdb.so` in it), else the `libchdb`
-artifact for this platform, which Pkg downloads when it installs the package.
+names (the file, or a directory with `libchdb.so`, on Windows `libchdb.dll`, in it),
+else the `libchdb` artifact for this platform, which Pkg downloads when it installs
+the package.
 """
 function libchdb_path()
     path = get(ENV, "CHDB_LIB_PATH", "")
     if isempty(path)
         return artifact_library(HostPlatform())
     end
-    file = isdir(path) ? joinpath(path, "libchdb.so") : path
-    isfile(file) || throw(ArgumentError("CHDB_LIB_PATH is set to $path, which is not a libchdb.so or a directory with one"))
+    file = isdir(path) ? joinpath(path, LIBRARY) : path
+    isfile(file) || throw(ArgumentError("CHDB_LIB_PATH is set to $path, which is not a $LIBRARY or a directory with one"))
     return abspath(file)
 end
 
+# chdb-core's name for the library: macOS has a libchdb.so too.
+const LIBRARY = Sys.iswindows() ? "libchdb.dll" : "libchdb.so"
 const ARTIFACTS_TOML = joinpath(dirname(@__DIR__), "Artifacts.toml")
 
 # `artifact"libchdb"` would look the artifact up when the package is compiled,
@@ -65,9 +68,9 @@ const ARTIFACTS_TOML = joinpath(dirname(@__DIR__), "Artifacts.toml")
 function artifact_library(platform)
     if artifact_meta("libchdb", ARTIFACTS_TOML; platform) === nothing
         name = sprint(show, MIME"text/plain"(), Platform(arch(platform), os(platform); libc = libc(platform)))
-        throw(ChDBError("chDB has no engine build for $name, only for Linux (glibc) and macOS on x86_64 and aarch64. To use an engine built for this platform, set CHDB_LIB_PATH"))
+        throw(ChDBError("chDB has no engine build for $name, only for Linux (glibc) and macOS on x86_64 and aarch64, and Windows on x86_64. To use an engine built for this platform, set CHDB_LIB_PATH"))
     end
-    return joinpath(@artifact_str("libchdb", platform), "libchdb.so")
+    return joinpath(@artifact_str("libchdb", platform), LIBRARY)
 end
 
 function engine()

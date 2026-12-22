@@ -152,7 +152,8 @@ end
 # can all be closed when Julia exits.
 const OPEN_CONNECTIONS = Dict{Ptr{Cvoid}, Union{String, Nothing}}()
 # Temporary directories of sessions the garbage collector closed. A finalizer
-# leaves file system work to the next Session, close or the exit hook.
+# leaves file system work to the next Session, close or the exit hook. On Windows
+# also directories that could not be deleted yet.
 const ORPHANED_DIRECTORIES = String[]
 const OPEN_LOCK = Threads.SpinLock()
 # Set by the exit hook: the engine is stopped for the rest of the process.
@@ -166,10 +167,12 @@ function shutdown()
         collect(pairs(OPEN_CONNECTIONS))
     end
     for (conn, temporary) in open
-        close_connection(conn) && temporary !== nothing && rm(temporary; recursive = true, force = true)
+        close_connection(conn) && temporary !== nothing && remove_directory(temporary)
     end
     remove_orphaned_directories()
     e.shutdown == C_NULL || ccall(e.shutdown, Cint, ())
+    # What Windows did not delete while the engine was running.
+    remove_orphaned_directories()
     return
 end
 
@@ -183,7 +186,19 @@ function remove_orphaned_directories()
         empty!(ORPHANED_DIRECTORIES)
         found
     end
-    foreach(dir -> rm(dir; recursive = true, force = true), directories)
+    foreach(remove_directory, directories)
+    return
+end
+
+# Windows does not delete a file that is open, in a virus scanner for one. The
+# directory is then tried again by the next Session, close or the exit hook.
+function remove_directory(dir)
+    try
+        rm(dir; recursive = true, force = true)
+    catch e
+        Sys.iswindows() && e isa Base.IOError || rethrow()
+        lock(() -> push!(ORPHANED_DIRECTORIES, dir), OPEN_LOCK)
+    end
     return
 end
 

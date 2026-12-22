@@ -45,7 +45,7 @@ function Session(path::Union{AbstractString, Nothing} = nothing)
     try
         return connect(dir, temporary)
     catch
-        temporary && rm(dir; recursive = true, force = true)
+        temporary && remove_directory(dir)
         rethrow()
     end
 end
@@ -87,7 +87,7 @@ function Base.close(s::Session)
         # Closing the connection drops the tables registered on it.
         close_connection(conn)
         empty!(s.tables)
-        s.temporary && rm(s.path; recursive = true, force = true)
+        s.temporary && remove_directory(s.path)
     end
     remove_orphaned_directories()
     return

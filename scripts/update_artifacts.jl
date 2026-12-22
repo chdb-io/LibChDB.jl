@@ -13,6 +13,7 @@ const PLATFORMS = [
     (asset = "linux-aarch64", os = "linux", arch = "aarch64", libc = "glibc"),
     (asset = "macos-x86_64", os = "macos", arch = "x86_64", libc = nothing),
     (asset = "macos-arm64", os = "macos", arch = "aarch64", libc = nothing),
+    (asset = "windows-x86_64", os = "windows", arch = "x86_64", libc = nothing),
 ]
 
 function main(version)
@@ -30,6 +31,12 @@ function main(version)
         isfile(file) || Downloads.download(url, file)
         sha = bytes2hex(open(sha256, file))
         sha == sums[name] || error("$name does not match the release checksum")
+        if p.os == "windows"
+            # Pkg gives files the modes they have in the tarball, and Windows does
+            # not load a DLL that is not executable.
+            dll = only(filter(h -> h.path == "libchdb.dll", Tar.list(`gzip -dc $file`)))
+            dll.mode & 0o100 == 0 && error("libchdb.dll in $name is not executable")
+        end
         tree = open(`gzip -dc $file`) do io
             Tar.tree_hash(io)
         end

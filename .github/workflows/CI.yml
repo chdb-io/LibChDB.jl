@@ -25,7 +25,7 @@ jobs:
         version: ['1.10', '1']
         # Explicit images, not ubuntu-latest: the org's self-hosted runners, x86_64
         # and arm64, also take ubuntu-latest jobs.
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025]
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2

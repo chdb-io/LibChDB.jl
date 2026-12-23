@@ -43,19 +43,22 @@ const ENGINE_LOCK = ReentrantLock()
     LibChDB.libchdb_path()
 
 The engine library LibChDB loads: the one the environment variable `CHDB_LIB_PATH`
-names (the file, or a directory with `libchdb.so` in it), else the `libchdb`
-artifact for this platform, which Pkg downloads when it installs the package.
+names (the file, or a directory with `libchdb.so`, on Windows `libchdb.dll`, in it),
+else the `libchdb` artifact for this platform, which Pkg downloads when it installs
+the package.
 """
 function libchdb_path()
     path = get(ENV, "CHDB_LIB_PATH", "")
     if isempty(path)
         return artifact_library(HostPlatform())
     end
-    file = isdir(path) ? joinpath(path, "libchdb.so") : path
-    isfile(file) || throw(ArgumentError("CHDB_LIB_PATH is set to $path, which is not a libchdb.so or a directory with one"))
+    file = isdir(path) ? joinpath(path, LIBRARY) : path
+    isfile(file) || throw(ArgumentError("CHDB_LIB_PATH is set to $path, which is not a $LIBRARY or a directory with one"))
     return abspath(file)
 end
 
+# chdb-core's name for the library: macOS has a libchdb.so too.
+const LIBRARY = Sys.iswindows() ? "libchdb.dll" : "libchdb.so"
 const ARTIFACTS_TOML = joinpath(dirname(@__DIR__), "Artifacts.toml")
 
 # `artifact"libchdb"` would look the artifact up when the package is compiled,
@@ -65,9 +68,9 @@ const ARTIFACTS_TOML = joinpath(dirname(@__DIR__), "Artifacts.toml")
 function artifact_library(platform)
     if artifact_meta("libchdb", ARTIFACTS_TOML; platform) === nothing
         name = sprint(show, MIME"text/plain"(), Platform(arch(platform), os(platform); libc = libc(platform)))
-        throw(ChDBError("chDB has no engine build for $name, only for Linux (glibc) and macOS on x86_64 and aarch64. To use an engine built for this platform, set CHDB_LIB_PATH"))
+        throw(ChDBError("chDB has no engine build for $name, only for Linux (glibc) and macOS on x86_64 and aarch64, and Windows on x86_64. To use an engine built for this platform, set CHDB_LIB_PATH"))
     end
-    return joinpath(@artifact_str("libchdb", platform), "libchdb.so")
+    return joinpath(@artifact_str("libchdb", platform), LIBRARY)
 end
 
 function engine()
@@ -149,7 +152,8 @@ end
 # can all be closed when Julia exits.
 const OPEN_CONNECTIONS = Dict{Ptr{Cvoid}, Union{String, Nothing}}()
 # Temporary directories of sessions the garbage collector closed. A finalizer
-# leaves file system work to the next Session, close or the exit hook.
+# leaves file system work to the next Session, close or the exit hook. On Windows
+# also directories that could not be deleted yet.
 const ORPHANED_DIRECTORIES = String[]
 const OPEN_LOCK = Threads.SpinLock()
 # Set by the exit hook: the engine is stopped for the rest of the process.
@@ -163,10 +167,12 @@ function shutdown()
         collect(pairs(OPEN_CONNECTIONS))
     end
     for (conn, temporary) in open
-        close_connection(conn) && temporary !== nothing && rm(temporary; recursive = true, force = true)
+        close_connection(conn) && temporary !== nothing && remove_directory(temporary)
     end
     remove_orphaned_directories()
     e.shutdown == C_NULL || ccall(e.shutdown, Cint, ())
+    # What Windows did not delete while the engine was running.
+    remove_orphaned_directories()
     return
 end
 
@@ -180,7 +186,19 @@ function remove_orphaned_directories()
         empty!(ORPHANED_DIRECTORIES)
         found
     end
-    foreach(dir -> rm(dir; recursive = true, force = true), directories)
+    foreach(remove_directory, directories)
+    return
+end
+
+# Windows does not delete a file that is open, in a virus scanner for one. The
+# directory is then tried again by the next Session, close or the exit hook.
+function remove_directory(dir)
+    try
+        rm(dir; recursive = true, force = true)
+    catch e
+        Sys.iswindows() && e isa Base.IOError || rethrow()
+        lock(() -> push!(ORPHANED_DIRECTORIES, dir), OPEN_LOCK)
+    end
     return
 end
 

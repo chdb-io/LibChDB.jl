@@ -12,9 +12,10 @@ It is not registered yet.
    julia scripts/update_artifacts.jl X.Y.Z
    ```
 
-   Use a stable release only. Once a LibChDB version is registered, the Julia package servers mirror its
-   artifacts, so the tarballs it points at must never change or disappear. Release candidate and nightly
-   assets do not meet that bar.
+   Use a stable release or a release candidate. Once a LibChDB version is registered, the Julia package
+   servers mirror its artifacts, so the tarballs it points at must never change or disappear. Nightly
+   assets do not meet that bar. Pkg keeps the file modes of the tarballs, and Windows only loads a
+   `libchdb.dll` that is executable, which the script checks.
 2. Bump `version` in `Project.toml`. A registered version may only step by 0.0.1, 0.1.0 or 1.0.0 from
    the last one.
 3. Merge to `main` with CI green, and comment on the merge commit:

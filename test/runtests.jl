@@ -22,7 +22,7 @@ using UUIDs
             @test_throws ArgumentError LibChDB.libchdb_path()
         end
         # A platform without an engine build fails at the first query, not at `using LibChDB`.
-        @test_throws "no engine build for Windows x86_64," LibChDB.artifact_library(Platform("x86_64", "windows"))
+        @test_throws "no engine build for Windows i686," LibChDB.artifact_library(Platform("i686", "windows"))
         @test_throws "no engine build for Linux x86_64 {libc=musl}" LibChDB.artifact_library(Platform("x86_64", "linux"; libc = "musl"))
     end
 
@@ -38,6 +38,10 @@ using UUIDs
         parquet = query("SELECT number FROM numbers(10)"; format = "Parquet")
         @test codeunits(parquet)[1:4] == codeunits("PAR1")
         @test query("SELECT 'a\\0b'"; format = "TSVRaw") == "a\0b\n"
+        # A file by its path, with forward slashes on Windows too: a backslash is an escape in SQL.
+        path = replace(joinpath(mktempdir(), "数据 é.csv"), '\\' => '/')
+        write(path, "1,a\n2,b\n")
+        @test query("SELECT sum(c1), max(c2) FROM file('$path')") == "3,\"b\"\n"
     end
 
     @testset "tasks" begin
@@ -51,6 +55,17 @@ using UUIDs
                 close(s)
             end
         end) == "2\n"
+        @test fetch(@async try query("SELEC 1") catch e; e end) isa ChDBError
+        # A thread's first query may run in a task, and later ones in the root task. In a
+        # process of its own, since the root task has run queries in this one.
+        code = """
+            using LibChDB
+            print(fetch(@async query("SELECT 1")))
+            print(query("SELECT 2"))
+            print(fetch(@async query("SELECT 3")))
+            """
+        out = read(`$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) -e $code`, String)
+        @test out == "1\n2\n3\n"
     end
 
     @testset "errors" begin
@@ -246,8 +261,8 @@ using UUIDs
         close(s)  # closing twice is fine
         @test_throws ChDBError query(s, "SELECT 1")
 
-        # Tables on a session path persist after it closes.
-        dir = mktempdir()
+        # Tables on a session path, in Unicode here, persist after it closes.
+        dir = joinpath(mktempdir(), "数据 é")
         s = Session(dir)
         query(s, "CREATE TABLE kept (x UInt64) ENGINE = MergeTree ORDER BY x")
         query(s, "INSERT INTO kept SELECT number FROM numbers(100)")
@@ -272,6 +287,18 @@ using UUIDs
         s = Session()
         @test !isdir(dir)
         close(s)
+
+        if Sys.iswindows()
+            # So does one Windows could not delete, because a file in it was open.
+            s = Session()
+            dir = s.path
+            file = open(joinpath(dir, "open"), "w")
+            close(s)
+            @test isdir(dir)
+            close(file)
+            close(Session())
+            @test !isdir(dir)
+        end
 
         # The default session is in memory, and is a new one after closing.
         query("CREATE TABLE IF NOT EXISTS default_t (x UInt8) ENGINE = Memory")

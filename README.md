@@ -11,13 +11,14 @@ using Pkg
 Pkg.add(url = "https://github.com/chdb-io/LibChDB.jl")
 ```
 
-LibChDB.jl works on Linux with glibc (x86_64, aarch64) and macOS (x86_64, arm64), with Julia 1.10
-or later. On other platforms, such as Windows, the package loads, but queries throw a `ChDBError`
-unless `CHDB_LIB_PATH` is set.
+LibChDB.jl works on Linux with glibc (x86_64, aarch64), macOS (x86_64, arm64) and Windows (x86_64),
+with Julia 1.10 or later. On Windows it needs Windows 10 1607 or Windows Server 2016, or later, and a
+CPU with AVX2. On other platforms the package loads, but queries throw a `ChDBError` unless
+`CHDB_LIB_PATH` is set.
 
 The chDB engine is the `libchdb` artifact, a library of 300 to 480 MB depending on the platform (a
 100 to 170 MB download). Pkg downloads it when it installs the package. To use an engine you built yourself, set `CHDB_LIB_PATH`
-to `libchdb.so`, or to the directory that contains it, before the first query. Alternatively,
+to `libchdb.so` (`libchdb.dll` on Windows), or to the directory that contains it, before the first query. Alternatively,
 override the artifact in `~/.julia/artifacts/Overrides.toml`.
 
 ## Use
@@ -38,6 +39,9 @@ query("SELECT count() FROM file('data.parquet')")
 [output format](https://clickhouse.com/docs/interfaces/formats). A binary format's bytes are
 in the string too, so `codeunits(query(sql; format = "Parquet"))` gives them as a vector.
 A failed query throws a `ChDBError`.
+
+On Windows, write paths in SQL with forward slashes, as in `file('C:/data/data.parquet')`: a backslash
+starts an escape sequence in a SQL string.
 
 `query(sql)` without a session uses a default in-memory database. A `Session` keeps its tables
 between queries. With a path, they are stored there and are there again the next time a session
